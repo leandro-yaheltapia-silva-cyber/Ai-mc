@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>BlockCraft</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{touch-action:none;-webkit-touch-callout:none;box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#8ec5e8;font-family:"Trebuchet MS",Verdana,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#hud,#tc{position:fixed;inset:0}#hud{pointer-events:none;z-index:5}.ui{pointer-events:auto}
+#tc{display:none;z-index:3}body.t #tc{display:block}
+#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;mix-blend-mode:difference}
+#cross:before{left:8px;top:0;width:2px;height:18px}#cross:after{top:8px;left:0;height:2px;width:18px}
+#mine-bar{position:absolute;left:50%;top:calc(50% + 16px);transform:translateX(-50%);width:64px;height:7px;background:#000a;border:1px solid #fff8;border-radius:4px;overflow:hidden;display:none}
+#mine-fill{height:100%;width:0%;background:linear-gradient(90deg,#9be25c,#f5d742)}
+#hf{position:absolute;inset:0;background:#d00;opacity:0;transition:opacity .4s;pointer-events:none}
+#top{position:absolute;right:8px;top:8px;display:flex;gap:6px;z-index:4}
+#top b,#btns b,.seg button,.inv-btn{background:#10301cd0;border:2px solid #9be25c;color:#fff;font:bold 13px "Trebuchet MS",sans-serif;cursor:pointer;border-radius:6px;transition:transform .1s,background .15s}
+#top b:active,.inv-btn:active{transform:scale(0.96)}
+#top b{padding:6px 10px}
+#bot{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px}
+body.t #bot{bottom:auto;top:6px;flex-direction:column-reverse}
+#lbl{color:#fff;font-weight:bold;text-shadow:1px 1px 2px #000;min-height:18px;font-size:14px}
+.st{display:flex;gap:10px}
+.bar{position:relative;width:150px;height:16px;background:#0008;border:2px solid #000a;border-radius:4px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;transition:width .15s}
+.bar span{position:relative;padding-left:5px;color:#fff;font-size:11px;font-weight:bold;line-height:16px;text-shadow:1px 1px #000}
+#ehp{background:#d93a3a}#efd{background:#e0922b}
+#bar{display:flex;gap:4px;align-items:center}
+.slot{width:44px;height:44px;border:3px solid #3a3a3a;background:#1b261eb0;position:relative;cursor:pointer;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:border-color .1s,background .1s}
+.slot:hover{border-color:#9be25c;background:#26382bd0}
+.slot.on{border-color:#fff;box-shadow:0 0 8px #ffffff66}
+.slot.armor-slot{border-color:#587860;background:#142218cc}
+.slot.offhand-slot{border-color:#4b799e;background:#132330cc}
+.slot.output-slot{width:52px;height:52px;border-color:#d4af37;background:#2a2412dd}
+.slot.output-slot:hover{border-color:#ffe066;background:#3b3218ee}
+.slot-placeholder{font-size:10px;color:#9eb8a4;text-align:center;line-height:1.1;pointer-events:none;font-weight:bold;opacity:0.75}
+.item-icon{position:relative;width:30px;height:30px;border-radius:4px;box-shadow:inset -3px -3px #0005,inset 3px 3px #fff4,0 2px 3px #0006;display:flex;align-items:center;justify-content:center;font-size:16px;pointer-events:none}.item-icon{object-fit:cover;image-rendering:pixelated;border-radius:2px;box-shadow:0 2px 3px #0006}
+.slot b{position:absolute;left:3px;top:1px;color:#fff;font-size:10px;text-shadow:1px 1px #000;pointer-events:none}
+.slot u{position:absolute;right:3px;bottom:1px;color:#fff;font:bold 12px sans-serif;text-decoration:none;text-shadow:1px 1px #000;pointer-events:none}
+@media(max-width:700px){.slot{width:38px;height:38px}.slot.output-slot{width:44px;height:44px}.item-icon{width:25px;height:25px;font-size:13px}.bar{width:120px}}
+
+/* Minecraft-style Inventory Modal */
+#invp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;z-index:10;background:#13291bf5;border:3px solid #9be25c;border-radius:12px;padding:14px;color:#fff;font-size:13px;width:min(96vw,470px);max-height:92vh;overflow-y:auto;box-shadow:0 12px 32px #000b}
+.inv-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #9be25c44;padding-bottom:6px;gap:6px;flex-wrap:wrap}
+.inv-header h3{margin:0;color:#9be25c;font-size:16px}
+.inv-btn{padding:5px 9px;font-size:12px}
+.inv-btn.active-split{background:#d97724;border-color:#ffd166;color:#fff}
+.inv-top-area{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0c1c12aa;padding:10px;border-radius:8px;border:1px solid #9be25c33;margin-bottom:10px;flex-wrap:wrap}
+.equip-cluster{display:flex;align-items:center;gap:8px}
+.armor-col{display:flex;flex-direction:column;gap:4px}
+.player-card{width:76px;height:142px;background:linear-gradient(180deg,#1c3b27,#0f2115);border:2px solid #486b52;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 4px;text-align:center}
+.player-avatar{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px #000)}
+.player-stats{font-size:10px;color:#cde5d2;line-height:1.3}
+.offhand-col{display:flex;flex-direction:column;align-items:center;gap:4px}
+.offhand-col span{font-size:10px;color:#8ecae6;font-weight:bold}
+.craft-cluster{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.craft-title{font-size:12px;font-weight:bold;color:#d9edca;display:flex;align-items:center;gap:6px}
+.craft-bench{display:flex;align-items:center;gap:8px}
+#craft-grid{display:grid;grid-template-columns:repeat(2,auto);gap:4px}
+#craft-grid.grid-3x3{grid-template-columns:repeat(3,auto)}
+#craft-grid.grid-furnace{grid-template-columns:1fr;gap:8px;justify-items:center}
+.craft-arrow{font-size:20px;color:#9be25c;font-weight:bold}
+.section-label{font-size:11px;color:#a8c7b0;font-weight:bold;margin:6px 0 4px;text-align:left;text-transform:uppercase;letter-spacing:0.5px}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;justify-items:center}
+#hotbar-inv{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;justify-items:center;margin-top:4px;padding-top:6px;border-top:2px solid #9be25c55}
+.inv-footer{margin-top:8px;font-size:11px;color:#b8d4be;text-align:center;line-height:1.35}
+
+/* Floating Grabbed Cursor Item */
+#cursor-item{position:fixed;pointer-events:none;z-index:999;display:none;width:40px;height:40px;transform:translate(-50%,-50%)}
+#cursor-item .item-icon{width:34px;height:34px;font-size:18px;box-shadow:0 6px 14px #000a,inset 2px 2px #fff6}
+#cursor-item u{position:absolute;right:2px;bottom:0;color:#fff;font:bold 13px sans-serif;text-decoration:none;text-shadow:1px 1px 2px #000}
+
+/* Touch Controls */
+#joy{position:absolute;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff3;border:3px solid #fff8}
+#kn{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:#fffb}
+#btns{position:absolute;right:16px;bottom:16px;display:grid;grid-template-columns:72px 72px;gap:8px}
+#btns b{height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px}
+#lp{position:absolute;inset:0}
+
+/* Start / Pause Overlay */
+#msg{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#10301ce6;color:#eaf5df;text-align:center;cursor:pointer;padding:16px}
+#msg h1{margin:0 0 10px;font:bold 52px "Courier New",monospace;color:#9be25c;text-shadow:4px 4px #0b1f12}
+#msg label{display:block;margin:10px;font-size:15px;cursor:pointer}#peacefulOption{display:none}
+.seg button{padding:8px 14px;opacity:.55}.seg button.on{background:#5da83f;opacity:1}
+.go{margin:12px;padding:10px 26px;background:#5da83f;border:3px solid #9be25c;border-radius:8px;font-weight:bold;font-size:20px;color:#fff}
+#msg p{margin:4px;font-size:13px;line-height:1.5;max-width:580px}
+#modebar{display:flex;gap:8px;justify-content:center;margin:8px}
+#modebar button{font-size:13px;padding:7px 14px;background:#10301cd0;border:2px solid #9be25c;color:#fff;border-radius:6px;font-weight:bold;cursor:pointer}
+#statusline{position:absolute;left:8px;top:8px;color:white;text-shadow:1px 1px #000;background:#10301cbb;padding:6px 10px;border-radius:6px;font-weight:bold;font-size:13px}
+</style></head><body>
+<div id="tc"><div id="lp"></div><div id="joy"><i id="kn"></i></div>
+<div id="btns"><b id="bb">Break</b><b id="bp">Place / Eat</b><b id="bdropTouch">Drop</b><b id="bj">Jump</b></div></div>
+
+<div id="hud">
+  <div id="statusline">Survival</div>
+  <div id="cross"></div>
+  <div id="mine-bar"><div id="mine-fill"></div></div>
+  <div id="hf"></div>
+  <div id="top" class="ui"><b id="bdropTop" title="Drop selected item (Q)">Drop</b><b id="bbag">Bag (E)</b><b id="bset">Menu</b></div>
+  <div id="bot">
+    <div id="lbl"></div>
+    <div class="st">
+      <div class="bar"><i id="ehp"></i><span id="thp"></span></div>
+      <div class="bar"><i id="efd"></i><span id="tfd"></span></div>
+    </div>
+    <div id="bar" class="ui"></div>
+  </div>
+</div>
+
+<!-- Minecraft-Style Inventory Modal -->
+<div id="invp" class="ui">
+  <div class="inv-header">
+    <h3>Inventory & Crafting</h3>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="inv-btn" id="splitToggleBtn" title="Toggle touch stack splitting">Split: OFF</button>
+      <button class="inv-btn" id="recipeHelpBtn">Recipes</button>
+      <button class="inv-btn" id="closeInvBtn">Close (E)</button>
+    </div>
+  </div>
+
+  <div class="inv-top-area">
+    <div class="equip-cluster" id="equip-cluster">
+      <div class="armor-col" id="armor-slots"></div>
+      <div class="player-card">
+        <div style="font-size:10px;color:#9be25c;font-weight:bold">PLAYER</div>
+        <div class="player-avatar">🧍</div>
+        <div class="player-stats" id="player-equip-stats">Armor: 0%<br>ATK: 4<br>Shield: No</div>
+      </div>
+      <div class="offhand-col">
+        <span>OFFHAND</span>
+        <div id="offhand-slot-wrap"></div>
+      </div>
+    </div>
+
+    <div class="craft-cluster">
+      <div class="craft-title"><span id="craft-mode-label">Personal Crafting (2×2)</span></div>
+      <div class="craft-bench">
+        <div id="craft-grid"></div>
+        <div class="craft-arrow">➔</div>
+        <div id="craft-output-wrap"></div>
+      </div>
+      <div style="font-size:10px;color:#a8c7b0" id="craft-hint-sub">Place a Crafting Table for 3×3 recipes</div>
+    </div>
+  </div>
+
+  <div id="recipe-drawer" style="display:none;background:#0a180f;border:1px solid #9be25c66;border-radius:6px;padding:8px;margin-bottom:8px;font-size:11px;color:#d9edca;line-height:1.45">
+    <b>Personal 2×2:</b> 1 Wood ➔ 4 Planks · 2 Planks ➔ 4 Sticks · 4 Planks ➔ Crafting Table<br>
+    <b>Furnace:</b> 8 Stone (ring) in 3×3. <b>Smelting:</b> Ore/Meat + Fuel (Coal/Wood) ➔ Ingot/Cooked<br>
+    <b>Crafting Table (3×3):</b><br>
+- <b>Tools (3 tiers + Diamond):</b> Pickaxe (3 Mat + 2 Sticks) · Axe (3 Mat in L-shape + 2 Sticks) · Shovel (1 Mat + 2 Sticks) · Sword (2 Mat + 1 Stick)<br>
+- <b>Armor (Iron/Diamond):</b> Helmet (5) · Chestplate (8) · Leggings (7) · Boots (4) · <b>Shield:</b> 6 Planks + 1 Iron Ingot
+  </div>
+
+  <div class="section-label">Backpack Storage</div>
+  <div id="grid"></div>
+  <div class="section-label">Hotbar</div>
+  <div id="hotbar-inv"></div>
+  <div class="inv-footer" id="inv-footer-tip">Click/tap to grab & drop. Right-click or enable <b>Split: ON</b> to split stacks in half or place 1 item. Tap outside to drop.</div>
+</div>
+
+<!-- Floating Cursor Item -->
+<div id="cursor-item"></div>
+
+<div id="msg"><h1>BlockCraft</h1>
+<div class="opt"><div class="seg"><button id="m0">Keyboard + mouse</button><button id="m1">Touchscreen</button></div>
+<label id="peacefulOption"><input type="checkbox" id="pc"> Peaceful mode (mobs dont attack)</label></div>
+<div id="modebar"><button id="survMode">Survival</button><button id="waveMode">Apocalipse</button></div><div class="go">Click or tap to play</div><p id="hint"></p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const W=128,H=48,N=W/16,$=i=>document.getElementById(i);
+
+// Item Definitions:
+const BL=[
+  null,
+  ['Grass',0x5da83f,0x7a8f45,0x84603c,'🌿','block'],          // 1
+  ['Dirt',0x84603c,0x84603c,0x84603c,'🟫','block'],           // 2
+  ['Stone',0x8a8a8a,0x8a8a8a,0x8a8a8a,'🪨','block'],          // 3
+  ['Wood',0x9a7a4a,0x6b4a2a,0x9a7a4a,'🪵','block'],           // 4
+  ['Leaves',0x3f8f2f,0x3f8f2f,0x3f8f2f,'🍃','block'],         // 5
+  ['Planks',0xc29a5b,0xc29a5b,0xc29a5b,'▤','block'],          // 6
+  ['Sand',0xe3d59a,0xe3d59a,0xe3d59a,'🟨','block'],           // 7
+  ['Brick',0xb5523b,0xb5523b,0xb5523b,'🧱','block'],          // 8
+  ['Pork',0xe58a8a,0xe58a8a,0xe58a8a,'🥩','food'],            // 9
+  ['Apple',0xd02020,0xd02020,0xd02020,'🍎','food'],           // 10
+  ['Wooden Sword',0xb58a50,0xb58a50,0xb58a50,'🗡️','weapon'],  // 11
+  ['Iron Sword',0xc5cbd0,0xc5cbd0,0xc5cbd0,'⚔️','weapon'],    // 12
+  ['Shield',0x98734a,0x98734a,0x98734a,'🛡️','shield'],        // 13
+  ['Leather Armor',0x98613c,0x98613c,0x98613c,'👕','armor',1], // 14
+  ['Iron Armor',0xb8c1c8,0xb8c1c8,0xb8c1c8,'🦺','armor',1],    // 15
+  ['Crafting Table',0x9a7042,0x7a5230,0x9a7042,'🔨','block'], // 16
+  ['Cooked Pork',0x9a4937,0x9a4937,0x9a4937,'🍖','food'],     // 17
+  ['Leather Helmet',0xa66b43,0xa66b43,0xa66b43,'🪖','armor',0], // 18
+  ['Iron Helmet',0xcfd6dc,0xcfd6dc,0xcfd6dc,'⛑️','armor',0],    // 19
+  ['Iron Leggings',0xa8b2ba,0xa8b2ba,0xa8b2ba,'👖','armor',2],  // 20
+  ['Iron Boots',0x939da6,0x939da6,0x939da6,'👢','armor',3],     // 21
+  ['Stick',0x8c6239,0x8c6239,0x8c6239,'🥢','mat'],              // 22
+  ['Wooden Pickaxe',0xb58a50,0xb58a50,0xb58a50,'⛏️','tool'],    // 23
+  ['Stone Pickaxe',0x8a8a8a,0x8a8a8a,0x8a8a8a,'⛏️','tool'],     // 24
+  ['Iron Pickaxe',0xd8dfe6,0xd8dfe6,0xd8dfe6,'⛏️','tool'],      // 25
+  ['Wooden Axe',0xb58a50,0xb58a50,0xb58a50,'🪓','tool'],        // 26
+  ['Stone Axe',0x8a8a8a,0x8a8a8a,0x8a8a8a,'🪓','tool'],         // 27
+  ['Iron Axe',0xd8dfe6,0xd8dfe6,0xd8dfe6,'🪓','tool'],          // 28
+  ['Wooden Shovel',0xb58a50,0xb58a50,0xb58a50,'🥄','tool'],     // 29
+  ['Stone Shovel',0x8a8a8a,0x8a8a8a,0x8a8a8a,'🥄','tool'],      // 30
+  ['Iron Shovel',0xd8dfe6,0xd8dfe6,0xd8dfe6,'🥄','tool'],       // 31
+  ['Iron Ore',0x9c8b7e,0x8a8a8a,0x8a8a8a,'🪨','block'],         // 32
+  ['Diamond Ore',0x4ee2ec,0x8a8a8a,0x8a8a8a,'💎','block'],      // 33
+  ['Iron Ingot',0xd8dfe6,0xd8dfe6,0xd8dfe6,'🪙','mat'],         // 34
+  ['Diamond',0x3ce8f5,0x3ce8f5,0x3ce8f5,'💎','mat'],            // 35
+  ['Diamond Sword',0x3ce8f5,0x3ce8f5,0x3ce8f5,'🗡️','weapon'],   // 36
+  ['Diamond Pickaxe',0x3ce8f5,0x3ce8f5,0x3ce8f5,'⛏️','tool'],   // 37
+  ['Diamond Axe',0x3ce8f5,0x3ce8f5,0x3ce8f5,'🪓','tool'],       // 38
+  ['Diamond Shovel',0x3ce8f5,0x3ce8f5,0x3ce8f5,'🥄','tool'],    // 39
+  ['Diamond Helmet',0x3ce8f5,0x3ce8f5,0x3ce8f5,'⛑️','armor',0], // 40
+  ['Diamond Chestplate',0x3ce8f5,0x3ce8f5,0x3ce8f5,'🦺','armor',1], // 41
+  ['Diamond Leggings',0x3ce8f5,0x3ce8f5,0x3ce8f5,'👖','armor',2],   // 42
+  ['Diamond Boots',0x3ce8f5,0x3ce8f5,0x3ce8f5,'👢','armor',3],      // 43
+  ['Raw Beef',0xc94a4a,0xc94a4a,0xc94a4a,'🥩','food'],          // 44
+  ['Cooked Steak',0x7a3726,0x7a3726,0x7a3726,'🍖','food'],      // 45
+  ['Raw Chicken',0xf2b8b5,0xf2b8b5,0xf2b8b5,'🍗','food'],       // 46
+  ['Cooked Chicken',0xc77b30,0xc77b30,0xc77b30,'🍗','food'],    // 47
+  ['Coal Ore',0x2b2b2b,0x8a8a8a,0x8a8a8a,'🪨','block'],         // 48
+  ['Coal',0x1a1a1a,0x1a1a1a,0x1a1a1a,'🌑','mat'],             // 49
+  ['Furnace',0x555555,0x333333,0x555555,'🔥','block']         // 50
+];
+
+const FOOD={9:5,10:4,17:8,44:3,45:8,46:2,47:6};
+const ARMOR_DEFENSE={14:12,15:24,18:8,19:12,20:16,21:10,40:16,41:30,42:22,43:14};
+
+const BLOCK_PROPS={
+  1:{hardness:0.75,pref:'shovel',reqPick:false,minTier:0},
+  2:{hardness:0.65,pref:'shovel',reqPick:false,minTier:0},
+  3:{hardness:3.00,pref:'pickaxe',reqPick:true,minTier:1},
+  4:{hardness:1.80,pref:'axe',reqPick:false,minTier:0},
+  5:{hardness:0.30,pref:'none',reqPick:false,minTier:0},
+  6:{hardness:1.35,pref:'axe',reqPick:false,minTier:0},
+  7:{hardness:0.55,pref:'shovel',reqPick:false,minTier:0},
+  8:{hardness:3.50,pref:'pickaxe',reqPick:true,minTier:1},
+  16:{hardness:1.40,pref:'axe',reqPick:false,minTier:0},
+  32:{hardness:4.20,pref:'pickaxe',reqPick:true,minTier:2},
+  33:{hardness:5.50,pref:'pickaxe',reqPick:true,minTier:3},
+  48:{hardness:3.00,pref:'pickaxe',reqPick:true,minTier:1},
+  50:{hardness:3.50,pref:'pickaxe',reqPick:true,minTier:1}
+};
+const TOOL_INFO={
+  11:{type:'sword',mult:1.5,dmg:6,tier:1}, 12:{type:'sword',mult:1.5,dmg:10,tier:3}, 36:{type:'sword',mult:1.5,dmg:14,tier:4},
+  23:{type:'pickaxe',mult:3.0,dmg:3,tier:1}, 24:{type:'pickaxe',mult:4.8,dmg:4,tier:2}, 25:{type:'pickaxe',mult:7.0,dmg:5,tier:3}, 37:{type:'pickaxe',mult:9.5,dmg:6,tier:4},
+  26:{type:'axe',mult:3.0,dmg:4,tier:1}, 27:{type:'axe',mult:4.8,dmg:5,tier:2}, 28:{type:'axe',mult:7.0,dmg:6,tier:3}, 38:{type:'axe',mult:9.5,dmg:8,tier:4},
+  29:{type:'shovel',mult:3.0,dmg:2,tier:1}, 30:{type:'shovel',mult:4.8,dmg:3,tier:2}, 31:{type:'shovel',mult:7.0,dmg:4,tier:3}, 39:{type:'shovel',mult:9.5,dmg:5,tier:4}
+};
+
+const C=h=>[(h>>16)/255,((h>>8)&255)/255,(h&255)/255];
+const D=new Uint8Array(W*H*W),I=(x,y,z)=>(y*W+z)*W+x;
+const inb=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<W&&z<W&&y<H;
+const get=(x,y,z)=>y>=H?0:inb(x,y,z)?D[I(x,y,z)]:3;
+const hash=(x,z)=>{const h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h)};
+const sm=t=>t*t*(3-2*t);
+function vn(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=sm(x-xi),zf=sm(z-zi),
+a=hash(xi,zi),b=hash(xi+1,zi),c=hash(xi,zi+1),d=hash(xi+1,zi+1);return a+(b-a)*xf+(c-a)*zf+(a-b-c+d)*xf*zf}
+
+// ---- World Generation
+const sd=Math.random()*999,ht=[];
+for(let x=0;x<W;x++){
+  ht[x]=[];
+  for(let z=0;z<W;z++){
+    const h=Math.floor(14+vn(x/24+sd,z/24+sd)*12+vn(x/9+sd,z/9+sd)*4);
+    ht[x][z]=h;
+    for(let y=0;y<=h;y++){
+      if(y===h)D[I(x,y,z)]=(h<=15?7:1);
+      else if(y>h-4)D[I(x,y,z)]=2;
+      else{
+        const r=Math.random();
+        if(y<=8 && r<0.014)D[I(x,y,z)]=33;
+        else if(y<=18 && r<0.038)D[I(x,y,z)]=32;
+        else if(y<=28 && r<0.070)D[I(x,y,z)]=48;
+        else D[I(x,y,z)]=3;
+      }
+    }
+  }
+}
+
+for(let x=2;x<W-2;x++){
+  for(let z=2;z<W-2;z++){
+    const h=ht[x][z];
+    if(D[I(x,h,z)]==1&&Math.random()<.012&&Math.hypot(x-W/2,z-W/2)>4){
+      const t=4+(Math.random()*2|0);
+      for(let y=1;y<=t;y++)D[I(x,h+y,z)]=4;
+      for(let dx=-2;dx<=2;dx++){
+        for(let dz=-2;dz<=2;dz++){
+          for(let dy=t-1;dy<=t+1;dy++){
+            const r=dy>t?1:2,ax=Math.abs(dx),az=Math.abs(dz);
+            if(ax<=r&&az<=r&&!(ax==r&&az==r&&Math.random()<.5)&&!D[I(x+dx,h+dy,z+dz)]){
+              D[I(x+dx,h+dy,z+dz)]=5;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---- Rendering
+const R=new THREE.WebGLRenderer(),S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,1,.1,240);
+document.body.appendChild(R.domElement);
+S.background=new THREE.Color(0x8ec5e8);S.fog=new THREE.Fog(0x8ec5e8,45,115);cam.rotation.order='YXZ';
+
+const TEXTURE_DATA={"grass_side":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABX0lEQVQ4y3VSSUuDQQydXyN48OhCse4LVg+KFhcUaxXrMqJiFbwoIvKBIBQFexFcEHexrlAQix68+KOeJJCPNG0PmWSyvJdkxqXfYtj46MPaaw9mrxpZlp86MXlaC//Qhq2vIY4v3LUgdR3F/G0zps7r0Z+pwtJjO9z6ey8n7ufHsJMbwO7LIEaj1Zi7aULyooGBjn6mkSkkmISKKZ/AFu9b4Q4+J7jg5M9j5jLCDHRfyXWxpg63C3EcfieR/U2xbzhbg8RZHduODu89X0hWn7tDm4Q6IE3tkt6MR8IY2e7Yx9ggnd8b54D4dLIQSW4IIEnk1GC6UIOJTUKEjg7tDIKgKEHi2tZEzibrTnQ35fwMYJ1aS8u2WMecXYrdshU7itOMdmYBFr8eRXblys2lGejp9Aj6mfkjWacFqSTSVdEIJOmRjpLFyRiyF/1azibpDev5LVEJgP0DsqRK7y8E/2kQKqQTbHIJAAAAAElFTkSuQmCC","grass_top":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAB90lEQVQ4Tz2Tx87qUAyEzyOz+em9915F750NAiQ2IPFgvvpGyl2EJCe2p3hw3W7Xfr+fdTody+fzuhqNhiUSCatWqzabzazf71u5XLZCoWClUsn2+735fD6r1Wrmer2eCheLhQ0GAxuNRpZMJnVPp9MadDwebbfbCQQw6hlWqVTMrddrTYrFYpbNZoVQLBat2WzqguF8PrfD4WDX61WNgUBAIM/n05zf7dcLieKMGi1WkJnYLvdFoNMJiMQviMPZGRQ41arlQqYzv1yudjtdhMLnt/vt/39/QmRpvP5bPF4XN/lAWjD4dCCwaB0plIpmYY34/FYlHmmAQDqeK7X65LnmDaZTGy73UoztClEEvTxhSGPx0OMkAgTT47jh4LpdCptDIlGo7bZbNRMoWce7KhnY952HNOgiqOn00koFNIEs/v9rnNWCjsMZ53kA/YOBD6+Xi+Zwo7xhCaMAxnaNIOIdobCBCAHOtMYhA8Mgw2FIH2/XwuFQtKNNzRi4n8P0AldIkyo+MAZiISKd55hFolEhI5+MoDRjj1TBB0OWCuU0RoOh3XGO3eaSCVMYUWfo5GYkkiQKGII5+R+uVxKCjXIZQNI4J3A6b9AEVo9iqSNkNCI0wSJC0Mx0ls5LBxUSR5T0cz+2YI3ADM/n4+yQTP+kBXqMf8fm1m5bLd5CjIAAAAASUVORK5CYII=","dirt":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADRSURBVDjLdZKxDUIxDES9Disg0VHRI4HECClpGAD9DdiF6UAX6aL37+cXVhLbOfvOru/78fu0S7fX9dht5rufDqu4z9JFiUzQe1mW4TMg74rJymiuwjerMYd5JbTW2nCwm6SSXQwABxXQZ3InoAqlr9xWVnKr1Ib3IWJylHhMoOKk6bMyOcfnbmb+DpBOnm45PzM23YPknrxJpXI85Gxg+0nFWtWMFytodKTAMfdNTGeC7Jm7WlGQPW/njXCmMdvQyiQqTP5ZaAOQO2CR9ubvAn/2hSirp9qLQAAAAABJRU5ErkJggg==","stone":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAACeSURBVDjLhVNBEgAxBPNcD3DvEzy5e2LSNLoHw5gSIrXM3GhrrR0ROyI6dvcjh2YVYAE/KnP3blZvDVEQiZGnxj0BrlCe8zhtmWFnRivPPGGNMaIyXql8Zp4TMArG4xWwOyO81usGrAFF4LRin1HxoIqV6MzdLyHxSiyw44xqtNfYvK4pgtSfYCmXt+kTTcxj7prgJaaJSPtTn+IEwT555HfDK6eqhQAAAABJRU5ErkJggg==","log_side":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADOSURBVDjLdZMxDgIxDATzDF5Acz2ioaED8QIa3oBEwTfo+G3QIq01t8kVUc5OPN7Yvva6H/rttO+f57nrW+u47AZbu3y8+7guvRnwfV/+DgekTYDBBdAFGVsAB2kfAKI6QwbYJthniitABhBIJUzgOjR/kEzJBqS/ACnb0uz3RXZlCmClLZdBBudZtdGVZ4UTlnsB+F4CEkbpVlyAlJ/dyLevACxgAqiKtmOaHJwuvnFrpJmkJXHWrmw112qQsm3OmP8C7w2ArYmcDZGU/QA2+PP4flUlyQAAAABJRU5ErkJggg==","log_top":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADYSURBVDjLjVMhDgIxEOxrMHhQCCw5JAZzyb3hNAqPueAIT8Ci+VjJNJnNdNtSxGS323a6s90N42Edh90qws7nTdQ1Y7pWHwgIvJcxw+t2Mvt5TMkypsDdABYsLtM24T7vE57Xo1kF90GcMlACBIFWRgQIYI0ABxhkui3gDDKBn9UAQRKoDE2bBPStBrzEVyDHv6z7VQk+A8aYLm0hoUdAvybBatAiUPBV3S9q4IvIvlApf0nofWMhQb+x1jgEm6yQQAJt4R6yb/Rtq8P0a6CMwI9ob5w59sAX1K5ZODfJUx8AAAAASUVORK5CYII=","leaves":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAAC4SURBVDjLjZNRCsMwDEN11/30AqNX6Y5S6N06HFB4CGfdh0nixJYsO9pe2207r3Osx+cYVvv9vQ+zn2/LLzppdem7Wnmu4NrXKgYQyUFkRXSbiJDlGKVjaL9Ij0lWwdRnJshgC9Qhpz5i7Ul91Qnqo6522wrVDOssIiULMshW+qyVyt0sMKlB1Cn7zyw4iX4pnrNARrONdibVHBiWZd9gQISn/vutQWcJq/7nDHRliap2/Wei7tt/AdJJhmQioqumAAAAAElFTkSuQmCC","planks":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADTSURBVDjLfVMxDgIxDPOD2JnvAUgszEi38AFmJnYWxIZ4wq3MfKzIlVwZExh8aZOoiZ0cntd9Wy67Rvu6z1/4578dpwYe9AhB5+O8GY9mXHfmEKgSZZUk5CO9A35O87qDZ90P21WHYjq7nxbiyArJM31OhTHePygoIOt6JFXlw/l5BQlaCem6ILmmBhnPHPicvUo1+9Sjd+Cjy3ZzhG6lESp1q9lnfHTgHKs98JjvhADNO7VQhWovPBe/djzbzTUX4In5H/geVPoMDZKb6+GaVPvxBn7ucsZoL/oUAAAAAElFTkSuQmCC","sand":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADQSURBVDjLfZMxDgJRCEQ5vwfwAl7AWls7C2Nho6WbWBjPoIHkbWZH/hY/8Fn+MANsvKbj937Z1Xk+9mVvp+3sj2LcIx0A8NOScD1syqfQ532uWPoZC1BJ1GQ/XiD9gBK0lC5WfQUqAC5JbaQf64+rB12Qo9+UocZDNaMt2bheGue9+GOwNhXuWjCUosqgqjbU96IkKJqPjBj0vVezBBK6xvmWwmqeglYagVBNcxdT6JaHWErMqWhswaBbGpe0tlDhCVQbPU5wBWoZdL+y9wj7Awy6TKgoXzpLAAAAAElFTkSuQmCC","brick":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAAC5SURBVDjLnVJBCoQwEJtvrtfehL2Kt54XX7DgXysRMsRQ7bKHUCfOxLFJbJ+t7d/9Z6CfmF5TC5C11pPg6QDvuAjocK9ZhddlTe6yAV/oV5XTGieQAijm95wvfBvl2ZsbcC2SOuCC2pcbgPgXp0AppQEoAK+V6yGe/MbwKCeBf7nzHQJus/eFDvjNU4A1L1L7wr1XqyigFnq4whOnzbyDXj7IBR8YJFqkAr1AsY6Rz6MsxJ2/moOnLBxZum3avyu6ywAAAABJRU5ErkJggg==","iron_ore":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA60lEQVQ4y3WTsQ3DMAwEuWGqzBAPIMCl2lRxkS3SeIWMkTqLOHgCJ7wJpSBEieTrn6Ji27aj936y1loa/rIs4wxTnSy8SIkyzkiSv94ux71d0+RTEzgK7I81V273m7Unx9mGBz77c9zojACqEpOB65F5IZQFDrsKGGgF3dnIvu9XrlB3udlEp+ZMHMRl1eaGN8npOdi/V0oAktCsm6tOnlAx+T4jowcK0KxK3SVVZgElDmkcrGa6T89Yx9gT65gjxeNR592fSHvXjzSf2GwiCU4XYNcvaYCPHlDAJ/G5mM1HlRUz7fVLz5rI+Q9rtYOHF6jBuAAAAABJRU5ErkJggg==","diamond_ore":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA9ElEQVQ4y3WTOw7CQAxE9yQ0HG4vEIkyJ0DpEHV6Cm4CBVyBG9AGjaVnTaylsLLxb8az3rYsyzbPcxjnaZrCOPfedz7lYY1igkr2BAegGQ3lazVweLyzyJPJOX2e2/FyzaatIp1v9zh7Mj6P07RBZURTiSrwESlOBlU8Fb62b6DrjB+fixoiQkU/JEkHGfTVhH9nmxpUyuu6xlc2Gkdn5cgaYgnBxarjVK3QoqEs3X1uGou63wboMYIXMCvo0Par9b1IBtXqJtYl8r3JTXQEn1FFo9tJDegmmiD4rmtW+RDZhd4xkBGsj6hupL/MoQY+1r84ID8cGZJJh8DDCwAAAABJRU5ErkJggg==","coal_ore":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA9ElEQVQ4y22Ty42EQAxEnQxXjkgrjTTn1aZAAATAnRAImdVrqdDD4lBDt13+VXvqPM/LOI7j2vd9IOdt2x42o3JwAN91XW+EQyIQG9xylVSCME3T9fNZrmVZxj2J53ketkcHIZiU4N+/77iT0N0GxQ9OyHaQNIHARazF6KALaBtwUpBR8VUOCX6rxJeRMpqFLQdZPMgmcsaOJu6w0iLGBENCE5L0J+6d3RpYOD9dRsyY3pExAoL0JF6UXtljEls9a0h9Q+1/7EGcZM3sefu0jh8fVbF7c8uth9ArcU/ivrX1pi7wK6RL/wvvZ3zbb4vaN9W6gH+ZJDv76IYtJAAAAABJRU5ErkJggg==","craft_side":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABGElEQVQ4y3WTPQrCQBCFUwpqQJGgCBIRRNBeLVOLYGMtpMkBtLaytxE78QhWAWtPkdusvIEXZn9SvMwmOzu738tsNBp0zOd+NN/HyfxeuWgzTcx5m5rdcijCGN84DyEfayM88IIi0POSmfdtLwtYAGPOIxdCjlWAYhLiPO2LkAy5ReoC13wtwu4QxsVhZcZJV8R3Ro7rAmDCDpoRIoLm5imCCNkslglGsIf4PQTyLSZtK7KA9oe7WycgE1RVleeBnqdXngcQFmMHxJAHjX1AvrIs66gRiKijZ6LLFzJRz1snIKPbB724JdLcuhesv6DvAl13PWCvMNfzgD1O1tBv1LjWCbiICdoD/U1LCrDX3T4HMxKa7gL75A9k4yWELjgyzQAAAABJRU5ErkJggg==","craft_top":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADNSURBVDjLY5AU4fnPx80GxiC2ozLf/2JLBawYJCclygtWC6JB6hlAnD0zksAYpGBepNH/dZk2WDFIDqQGph6kF24ASAKXRnQMMwRsAMzZIIlQC5X/3toSYBqGQXxkDBKDGQL2ArKzQZLIbJiNII0wNkwc5h0GUOCgS8I0ETIYpBfDAHRvYGPjNYAUNvUNQA9tZDZRXkAOOFjIg/jYYgFuAK5oRNaEHiMo0QhK08gJCVtiQsewhATSS3lSBplCbmYCuwCUnpGzKKHsjJ79AVED6og5O0TUAAAAAElFTkSuQmCC","cobble":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADQSURBVDjLbZLRDYUwDAMzIxswAG+NxyTdgPlAqXTVYfFRUNzESVzX7zjufd/vMcY827bNGOy6rvk//+fE+m+snNhAnybp2IngkHTjF0EH/fdEFBpPkmJcgIyNQ8Y6TVb9cQJjE0MIzuGu+qIJUgePDGZNlgapsHf3SjQx3oTlZFhzb69FDndlNtTOYkitCdqVi1N5T0R3rzpFzKLsQqFF5SWWBk7wnt7dL4JLlwZOTk3SiRZ5WTk9byt/vczLynZWWver2L6ZIqZlv0jcNV/sAQPDfdDsTz2nAAAAAElFTkSuQmCC","iron_block":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAACJSURBVDjLvZMxCsAgDEW9/2ns6OgJpIuTg5ODOHmBlAiVVI210HZ4EDDKf3wUuzGgtS7gPOPco/sCh5xzR0qpEmOEEEIH3i0PjA5XUEqB2KQE5xyL975irb2Ad1mFVoNN8JkCjT6KP1SgkWfR/1FYaeJRCyOd7xXummAVVpt4R6H9ohRcQOjccgAOk5NQoFXQLQAAAABJRU5ErkJggg==","diamond_block":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABGdBTUEAALGPC/xhBQAAAAFzUkdCAK7OHOkAAADPSURBVDjLhVJBCgIxENsXePM5vsB3ePdFPkTw4sEfeBdkvYjgRS+ClQykZtPZ3UJoJ9OknWm79eNWFKtLH8g4zy2Pp9JhcS7vwrH73gPgCHKb1zVAvhpgMLn9PBuR34x7GgMXI6YBAQ5APgzgys0UZmIeQL4xmBNnJS32h38TVawnjYlTg0yssT4r5jDQHkyJvZmImyZOidWEfDWgIKvZwcMGJfBKWcOYw+y5xmDu92kzByUAvkHF3gMaVgN9mjGx/0jcNEqAC4BA14RzHv8Ad/Yymt4NQW0AAAAASUVORK5CYII="};
+const TILE_NAMES=["grass_side","grass_top","dirt","stone","log_side","log_top","leaves","planks","sand","brick","iron_ore","diamond_ore","coal_ore","craft_side","craft_top","cobble","iron_block","diamond_block"];
+const TILE_INDEX=Object.fromEntries(TILE_NAMES.map((n,i)=>[n,i]));
+const BLOCK_TEX={
+  1:['grass_top','grass_side','dirt'],2:['dirt','dirt','dirt'],
+  3:['stone','stone','stone'],4:['log_top','log_side','log_top'],
+  5:['leaves','leaves','leaves'],6:['planks','planks','planks'],
+  7:['sand','sand','sand'],8:['brick','brick','brick'],
+  16:['craft_top','craft_side','craft_side'],
+  32:['iron_ore','iron_ore','iron_ore'],33:['diamond_ore','diamond_ore','diamond_ore'],
+  48:['coal_ore','coal_ore','coal_ore'],50:['cobble','cobble','cobble']
+};
+const ITEM_TEX={
+  1:'grass_top',2:'dirt',3:'stone',4:'log_side',5:'leaves',6:'planks',7:'sand',8:'brick',
+  16:'craft_top',32:'iron_ore',33:'diamond_ore',34:'iron_block',35:'diamond_block',
+  48:'coal_ore',49:'coal_ore',50:'cobble',
+  9:'craft_side',10:'grass_top',11:'log_side',12:'iron_block',13:'log_side',
+  14:'log_side',15:'iron_block',17:'craft_side',18:'log_side',19:'iron_block',
+  20:'iron_block',21:'iron_block',22:'log_side',23:'log_side',24:'stone',25:'iron_block',
+  26:'log_side',27:'stone',28:'iron_block',29:'log_side',30:'stone',31:'iron_block',
+  36:'diamond_block',37:'diamond_block',38:'diamond_block',39:'diamond_block',
+  40:'diamond_block',41:'diamond_block',42:'diamond_block',43:'diamond_block',
+  44:'craft_side',45:'craft_side',46:'craft_side',47:'craft_side'
+};
+const TEX_CV=document.createElement('canvas');TEX_CV.width=128;TEX_CV.height=48;
+const TEX_CTX=TEX_CV.getContext('2d');
+TEX_CTX.fillStyle='#999';TEX_CTX.fillRect(0,0,128,48);
+const TEX_ATLAS=new THREE.CanvasTexture(TEX_CV);
+TEX_ATLAS.magFilter=TEX_ATLAS.minFilter=THREE.NearestFilter;
+const TEX_IMAGES=Object.entries(TEXTURE_DATA).map(([name,src])=>new Promise(resolve=>{
+  const im=new Image();im.onload=()=>{const i=TILE_INDEX[name];TEX_CTX.drawImage(im,(i%8)*16,Math.floor(i/8)*16,16,16);resolve();};
+  im.onerror=resolve;im.src=src;
+}));
+Promise.all(TEX_IMAGES).then(()=>{
+  TEX_ATLAS.needsUpdate=true;
+  for(let a=0;a<N;a++)for(let b=0;b<N;b++)build(a,b);
+});
+const MAT=new THREE.MeshBasicMaterial({vertexColors:true,map:TEX_ATLAS});
+const F=[[[1,0,0],.8,1,[[1,0,1],[1,0,0],[1,1,0],[1,1,1]]],[[-1,0,0],.8,1,[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],
+[[0,1,0],1,0,[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],[[0,-1,0],.5,2,[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],
+[[0,0,1],.65,1,[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[[0,0,-1],.65,1,[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]]];
+const M=[];
+
+function build(a,b){const k=a*N+b,o=M[k];if(o){S.remove(o);o.geometry.dispose()}
+ const p=[],c=[],u=[],ix=[];let n=0;
+ for(let x=a*16;x<a*16+16;x++)for(let z=b*16;z<b*16+16;z++)for(let y=0;y<H;y++){
+  const id=D[I(x,y,z)];if(!id)continue;const j=.88+hash(x+y*31.7,z+y*17.3)*.24;
+  for(const[f,s,ci,cs]of F){if(get(x+f[0],y+f[1],z+f[2]))continue;const col=C(BL[id][1+ci]);
+   for(let q=0;q<4;q++){p.push(x+cs[q][0],y+cs[q][1],z+cs[q][2]);c.push(col[0]*s*j,col[1]*s*j,col[2]*s*j);const faceTex=(BLOCK_TEX[id]||['stone','stone','stone'])[ci];
+    const tile=TILE_INDEX[faceTex]??TILE_INDEX.stone;
+    const uu=q==1||q==2?1:0,vv=q>1?0:1;
+    u.push(((tile%8)+uu)/8,1-((Math.floor(tile/8)+vv)/3))}
+   ix.push(n,n+1,n+2,n,n+2,n+3);n+=4}}
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);
+ const m=new THREE.Mesh(g,MAT);S.add(m);M[k]=m}
+
+// ---- Physics (Player)
+const P={x:W/2+.5,y:0,z:W/2+.5,vy:0,yaw:0,pitch:-.2,ground:false,fly:false,r:.3,h:1.8,peak:0};
+let sy=H-1;
+while(sy>0 && !get(Math.floor(P.x), sy, Math.floor(P.z))) {
+    sy--;
+}
+P.y = sy + 2;
+cam.position.set(P.x, P.y + 1.6, P.z);
+
+// ---- Inputs
+const keys = {};
+document.addEventListener('keydown', e => { keys[e.code] = true; });
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+
+document.body.addEventListener('click', () => {
+    if (document.body.classList.contains('t')) return;
+    document.body.requestPointerLock();
+});
+
+document.addEventListener('mousemove', e => {
+    if (document.pointerLockElement !== document.body) return;
+    P.yaw -= e.movementX * 0.002;
+    P.pitch -= e.movementY * 0.002;
+    P.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, P.pitch));
+    cam.rotation.set(P.pitch, P.yaw, 0);
+});
+
+// ---- Furnace Logic
+const SMELTING_RECIPES = { 9: 17, 32: 34, 44: 45, 46: 47 };
+const FUELS = { 49: 80, 4: 15, 6: 15, 22: 5, 11: 10, 23: 10, 26: 10, 29: 10 };
+let furnaceActive = false, smeltProgress = 0, smeltCooldown = 10, currentFuelBurn = 0, maxFuelBurn = 1;
+let furnaceSlots = { input: null, fuel: null, output: null };
+
+function tickFurnace(dt) {
+    const inputItem = furnaceSlots.input;
+    const fuelItem = furnaceSlots.fuel;
+    const outputItem = furnaceSlots.output;
+
+    const resultId = inputItem ? SMELTING_RECIPES[inputItem.id] : null;
+    const canSmelt = resultId && (!outputItem || (outputItem.id === resultId && outputItem.count < 64));
+
+    if (canSmelt) {
+        if (currentFuelBurn <= 0 && fuelItem && FUELS[fuelItem.id]) {
+            currentFuelBurn = FUELS[fuelItem.id];
+            maxFuelBurn = currentFuelBurn;
+            fuelItem.count--;
+            if (fuelItem.count <= 0) furnaceSlots.fuel = null;
+            updateFurnaceUI();
+        }
+
+        if (currentFuelBurn > 0) {
+            furnaceActive = true;
+            currentFuelBurn -= dt;
+            smeltProgress += (dt / smeltCooldown);
+
+            if (smeltProgress >= 1) {
+                smeltProgress = 0;
+                inputItem.count--;
+                if (inputItem.count <= 0) furnaceSlots.input = null;
+
+                if (outputItem) {
+                    outputItem.count++;
+                } else {
+                    furnaceSlots.output = { id: resultId, count: 1 };
+                }
+                updateFurnaceUI();
+            }
+        } else {
+            furnaceActive = false;
+            smeltProgress = 0; 
+        }
+    } else {
+        furnaceActive = false;
+        smeltProgress = 0;
+    }
+}
+
+function updateFurnaceUI() {
+    const grid = document.getElementById('craft-grid');
+    if (!grid.classList.contains('grid-furnace')) return;
+
+    const slots = grid.querySelectorAll('.slot');
+    if (slots.length >= 2) {
+        renderSlot(slots[0], furnaceSlots.input);
+        renderSlot(slots[1], furnaceSlots.fuel);
+    }
+    const outSlot = document.getElementById('craft-output-wrap');
+    if (outSlot) {
+        renderSlot(outSlot.querySelector('.slot') || outSlot, furnaceSlots.output);
+    }
+}
+
+function renderSlot(slotEl, itemData) {
+    if (!slotEl) return;
+    if (itemData && itemData.count > 0) {
+        const tex = ITEM_TEX[itemData.id] || 'stone';
+        slotEl.innerHTML = `<div class="item-icon" style="background-image:url(${TEXTURE_DATA[tex]})"></div>
+                            <u>${itemData.count > 1 ? itemData.count : ''}</u>`;
+    } else {
+        slotEl.innerHTML = `<div class="slot-placeholder"></div>`;
+    }
+}
+
+// ---- Collision
+function collide(dx, dy, dz) {
+    const steps = 4;
+    let hit = false;
+    for (let i = 1; i <= steps; i++) {
+        const nx = P.x + (dx * i) / steps;
+        const ny = P.y + (dy * i) / steps;
+        const nz = P.z + (dz * i) / steps;
+        
+        for (let bx = Math.floor(nx - P.r); bx <= Math.floor(nx + P.r); bx++) {
+            for (let by = Math.floor(ny); by <= Math.floor(ny + P.h); by++) {
+                for (let bz = Math.floor(nz - P.r); bz <= Math.floor(nz + P.r); bz++) {
+                    if (get(bx, by, bz)) hit = true;
+                }
+            }
+        }
+    }
+    return hit;
+}
+
+// ---- Game Loop
+const clock = new THREE.Clock();
+function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.1);
+
+    tickFurnace(dt);
+
+    P.vy -= 25 * dt;
+    
+    let fx = 0, fz = 0;
+    const speed = keys['ShiftLeft'] ? 8 : 4.5;
+    
+    if (keys['KeyW']) { fx -= Math.sin(P.yaw); fz -= Math.cos(P.yaw); }
+    if (keys['KeyS']) { fx += Math.sin(P.yaw); fz += Math.cos(P.yaw); }
+    if (keys['KeyA']) { fx -= Math.cos(P.yaw); fz += Math.sin(P.yaw); }
+    if (keys['KeyD']) { fx += Math.cos(P.yaw); fz -= Math.sin(P.yaw); }
+    
+    const mag = Math.hypot(fx, fz);
+    if (mag > 0) {
+        fx = (fx / mag) * speed * dt;
+        fz = (fz / mag) * speed * dt;
+    }
+
+    if (!collide(fx, 0, 0)) P.x += fx;
+    if (!collide(0, 0, fz)) P.z += fz;
+
+    let dy = P.vy * dt;
+    if (collide(0, dy, 0)) {
+        if (P.vy < 0) P.ground = true;
+        P.vy = 0;
+        dy = 0;
+    } else {
+        P.ground = false;
+    }
+    P.y += dy;
+
+    if (keys['Space'] && P.ground) {
+        P.vy = 8.5;
+        P.ground = false;
+    }
+
+    cam.position.set(P.x, P.y + 1.6, P.z);
+    R.render(S, cam);
+}
+
+window.addEventListener('resize', () => {
+    cam.aspect = window.innerWidth / window.innerHeight;
+    cam.updateProjectionMatrix();
+    R.setSize(window.innerWidth, window.innerHeight);
+});
+R.setSize(window.innerWidth, window.innerHeight);
+
+animate();
+</script>
+</body>
+</html>
